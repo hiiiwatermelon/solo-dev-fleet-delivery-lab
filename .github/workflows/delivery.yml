@@ -1,0 +1,68 @@
+name: Synthetic delivery
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  test:
+    name: build + test + lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the synthetic fixture
+        run: python3 -m unittest discover -s tests -v
+
+  package:
+    name: Package the merged commit
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the exact merged PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.base.ref == "main" and .state == "closed") | .number')
+          [[ "$pr" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" |
+            jq -e --arg sha "$GITHUB_SHA" '.merged and .merge_commit_sha == $sha' > /dev/null
+          echo "SAMPLE_PR=$pr" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Export a synthetic OCI image
+        run: |
+          mkdir -p "$RUNNER_TEMP/sample-package"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --output "type=oci,dest=$RUNNER_TEMP/sample-package/image.oci.tar" .
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: sample-image
+          path: ${{ runner.temp }}/sample-package/image.oci.tar
+          if-no-files-found: error
+      - name: Verify the image and record the artifact
+        env:
+          SAMPLE_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          SAMPLE_ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: python3 scripts/record_build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-receipt
+          path: ${{ runner.temp }}/sample-package/receipt.json
+          if-no-files-found: error
