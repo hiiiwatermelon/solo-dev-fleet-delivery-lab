@@ -21,3 +21,9 @@ jobs:
           persist-credentials: false
       - name: Check the synthetic fixture
         run: python3 -m unittest discover -s tests -v
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Check the synthetic HTTP fixture
+        run: go test -v service.go service_test.go
