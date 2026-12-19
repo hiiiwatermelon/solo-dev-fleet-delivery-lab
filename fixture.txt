@@ -1,1 +1,1 @@
-synthetic trace
+synthetic stale
