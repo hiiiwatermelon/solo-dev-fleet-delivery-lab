@@ -1,7 +1,7 @@
 # Solo Fleet 交付演练
 
-这个公开仓只包含合成测试文件。演练顺序是提交 PR、在 GitHub 托管 Ubuntu 上跑必需检查、由 GitHub 自动合并、从受保护的 `main` 构建并保存 OCI 成品。
+这个公开仓只包含合成测试文件。历史 PR #1 验证了受保护分支、自动合并和 OCI 打包，历史工作流的产物名为 sample-image 和 sample-receipt。
 
-Actions 中的 `build + test + lint` 是分支必需检查。打包作业绑定 `main` 上通过检查的合并提交。每次成功运行附有 `sample-image` 和 `sample-receipt` 两份产物，记录 PR、提交、镜像摘要、归档摘要及产物编号和摘要。
+C1 合成工单 #2 演练从实际工单到关联 PR，再到受保护的 `main` 合并及同版 CI。默认分支通过必需检查后，手动运行 `fleet-package.yml`，输入真实 PR、完整合并 SHA 和 linux/amd64。托管 Runner 生成 `fleet-image-<run>-<attempt>` 与 `fleet-build-<run>-<attempt>` 两份产物，记录 OCI 与归档摘要，供交付查询和幂等工单回写使用。
 
-本地复跑测试：`python3 -m unittest discover -s tests -v`。
+本仓只包含假数据，不部署，不调用模型。本地复跑测试：`python3 -m unittest discover -s tests -v`。

@@ -26,16 +26,24 @@ with tarfile.open(archive_path) as archive:
     config = json.loads(verified_blob(contents['config']['digest']))
     if config['config']['Labels']['org.opencontainers.image.revision'] != revision:
         raise ValueError('镜像提交与本次合并提交不符')
+    if (config['os'], config['architecture']) != ('linux', 'amd64'):
+        raise ValueError('OCI 平台与本次合并构建不符')
     for layer in contents['layers']:
         verified_blob(layer['digest'])
 
 receipt = {
+    'project': os.environ['GITHUB_REPOSITORY'],
     'commit': revision,
-    'pullRequest': int(os.environ['SAMPLE_PR']),
-    'workflowRun': int(os.environ['GITHUB_RUN_ID']),
+    'pr': int(os.environ['SAMPLE_PR']),
+    'run': int(os.environ['GITHUB_RUN_ID']),
+    'attempt': int(os.environ['GITHUB_RUN_ATTEMPT']),
+    'channel': 'backend',
+    'platform': 'linux/amd64',
+    'archive': archive_path.name,
+    'size': archive_path.stat().st_size,
     'imageDigest': image_digest,
     'archiveDigest': sha256(archive_path.read_bytes()),
     'artifactId': int(os.environ['SAMPLE_ARTIFACT_ID']),
     'artifactDigest': 'sha256:' + os.environ['SAMPLE_ARTIFACT_DIGEST'].removeprefix('sha256:'),
 }
-(folder / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+(folder / 'build.json').write_text(json.dumps(receipt, indent=2) + '\n')
